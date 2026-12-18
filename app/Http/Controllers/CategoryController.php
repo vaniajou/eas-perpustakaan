@@ -2,63 +2,104 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Category;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class CategoryController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * Display a listing of categories.
      */
     public function index()
     {
-        // Diisi Anggota 5
+        $categories = Category::withCount('books')
+            ->latest()
+            ->paginate(10);
+
+        return view('categories.index', compact('categories'));
     }
 
     /**
-     * Show the form for creating a new resource.
+     * Show the form for creating a category.
      */
     public function create()
     {
-        // Diisi Anggota 5
+        return view('categories.create');
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Store a newly created category.
      */
     public function store(Request $request)
     {
-        // Diisi Anggota 5
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255', 'unique:categories,name'],
+            'description' => ['nullable', 'string'],
+        ]);
+
+        Category::create($validated);
+
+        return redirect()
+            ->route('categories.index')
+            ->with('success', 'Kategori berhasil ditambahkan.');
     }
 
     /**
-     * Display the specified resource.
+     * Display the specified category.
      */
-    public function show(string $id)
+    public function show(Category $category)
     {
-        // Diisi Anggota 5
+        $category->load('books');
+
+        return view('categories.show', compact('category'));
     }
 
     /**
-     * Show the form for editing the specified resource.
+     * Show the form for editing a category.
      */
-    public function edit(string $id)
+    public function edit(Category $category)
     {
-        // Diisi Anggota 5
+        return view('categories.edit', compact('category'));
     }
 
     /**
-     * Update the specified resource in storage.
+     * Update the specified category.
      */
-    public function update(Request $request, string $id)
+    public function update(Request $request, Category $category)
     {
-        // Diisi Anggota 5
+        $validated = $request->validate([
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('categories', 'name')->ignore($category->id),
+            ],
+            'description' => ['nullable', 'string'],
+        ]);
+
+        $category->update($validated);
+
+        return redirect()
+            ->route('categories.index')
+            ->with('success', 'Kategori berhasil diperbarui.');
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Remove the specified category.
      */
-    public function destroy(string $id)
+    public function destroy(Category $category)
     {
-        // Diisi Anggota 5
+        if ($category->books()->exists()) {
+            return redirect()
+                ->route('categories.index')
+                ->with('error', 'Kategori tidak dapat dihapus karena masih memiliki buku.');
+        }
+
+        $category->delete();
+
+        return redirect()
+            ->route('categories.index')
+            ->with('success', 'Kategori berhasil dihapus.');
     }
 }
